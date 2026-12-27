@@ -1,0 +1,526 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helper Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email == 'mgrjayaabirami@gmail.com';
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerified()
+            && exists(userDocPath(request.auth.uid))
+            && get(userDocPath(request.auth.uid)).data.is_admin == true);
+    }
+
+    function isTeacher() {
+      return isAdmin()
+        || (isVerified()
+            && exists(userDocPath(request.auth.uid))
+            && get(userDocPath(request.auth.uid)).data.role == 'Teacher');
+    }
+
+    function isSafeHttpUrl(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == '' || url.matches('^https?://.*'));
+    }
+
+    function isSafeLessonFileUrl(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == ''
+            || url.matches('^https?://.*')
+            || url.matches('^pdf-file://[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isSafeThumbnailUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == ''
+            || url.matches('^https?://.*')
+            || url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.jpg$'));
+    }
+
+    function isValidIsoOrEmpty(val) {
+      return val is string
+        && val.size() <= 40
+        && (val == '' || val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}.*$'));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (verbatim bounds from firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'fullName',
+          'role',
+          'is_admin',
+          'requestedRole',
+          'profilePhoto',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'fullName',
+          'role',
+          'is_admin',
+          'requestedRole',
+          'profilePhoto',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.role in ['Teacher', 'Student']
+        && data.is_admin is bool
+        && data.requestedRole in ['Teacher', 'Student']
+        && isSafeHttpUrl(data.profilePhoto, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+          'title',
+          'subject',
+          'description',
+          'thumbnailUrl',
+          'createdBy',
+          'createdByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'subject',
+          'description',
+          'thumbnailUrl',
+          'createdBy',
+          'createdByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.description is string && data.description.size() <= 1000
+        && isSafeThumbnailUrl(data.thumbnailUrl)
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll([
+          'courseId',
+          'title',
+          'chapterName',
+          'type',
+          'fileUrl',
+          'fileName',
+          'externalUrl',
+          'scheduledAt',
+          'sortOrder',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'courseId',
+          'title',
+          'chapterName',
+          'type',
+          'fileUrl',
+          'fileName',
+          'externalUrl',
+          'scheduledAt',
+          'sortOrder',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.courseId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.chapterName is string && data.chapterName.size() >= 1 && data.chapterName.size() <= 100
+        && data.type in ['PDF Note', 'Recorded Video', 'Live Class']
+        && isSafeLessonFileUrl(data.fileUrl, 1000)
+        && data.fileName is string && data.fileName.size() <= 180
+        && isSafeHttpUrl(data.externalUrl, 1000)
+        && isValidIsoOrEmpty(data.scheduledAt)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuiz(data) {
+      return data.keys().hasAll([
+          'lessonId',
+          'courseId',
+          'questionText',
+          'optionA',
+          'optionB',
+          'optionC',
+          'optionD',
+          'correctAnswer',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'lessonId',
+          'courseId',
+          'questionText',
+          'optionA',
+          'optionB',
+          'optionC',
+          'optionD',
+          'correctAnswer',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.lessonId)
+        && isValidId(data.courseId)
+        && data.questionText is string && data.questionText.size() >= 1 && data.questionText.size() <= 500
+        && data.optionA is string && data.optionA.size() >= 1 && data.optionA.size() <= 200
+        && data.optionB is string && data.optionB.size() >= 1 && data.optionB.size() <= 200
+        && data.optionC is string && data.optionC.size() >= 1 && data.optionC.size() <= 200
+        && data.optionD is string && data.optionD.size() >= 1 && data.optionD.size() <= 200
+        && data.correctAnswer in ['A', 'B', 'C', 'D']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'studentId',
+          'quizId',
+          'lessonId',
+          'courseId',
+          'selectedAnswer',
+          'isCorrect',
+          'submittedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentId',
+          'quizId',
+          'lessonId',
+          'courseId',
+          'selectedAnswer',
+          'isCorrect',
+          'submittedAt'
+        ])
+        && isValidId(data.studentId)
+        && isValidId(data.quizId)
+        && isValidId(data.lessonId)
+        && isValidId(data.courseId)
+        && data.selectedAnswer in ['A', 'B', 'C', 'D']
+        && data.isCorrect is bool
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidPdfFile(data) {
+      return data.keys().hasAll([
+          'courseId',
+          'fileName',
+          'contentType',
+          'sizeBytes',
+          'chunkCount',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'courseId',
+          'fileName',
+          'contentType',
+          'sizeBytes',
+          'chunkCount',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.courseId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.contentType == 'application/pdf'
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 5242880
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 15
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPdfChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && data.index is int && data.index >= 0 && data.index <= 14
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 650000;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — PII isolated to owner and verified admin
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin()
+          || (incoming().role == 'Student' && incoming().is_admin == false)
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Admin manages user role or admin flag
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'is_admin', 'fullName', 'updatedAt']))
+          // Action: User updates own non-privileged profile fields
+          || (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().is_admin == existing().is_admin
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'profilePhoto', 'requestedRole', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /courses/{courseId} — Teachers manage, signed-in academy members read
+    // -------------------------------------------------------------------------
+    match /courses/{courseId} {
+      allow get: if isSignedIn() && isValidId(courseId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerified()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTeacher();
+
+      allow update: if isVerified()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'subject',
+          'description',
+          'thumbnailUrl',
+          'createdByName',
+          'updatedAt'
+        ])
+        && isTeacher();
+
+      allow delete: if isVerified() && isValidId(courseId) && isTeacher();
+    }
+
+    // -------------------------------------------------------------------------
+    // /lessons/{lessonId} — Teachers manage, signed-in academy members read
+    // -------------------------------------------------------------------------
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerified()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTeacher()
+        && exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+
+      allow update: if isVerified()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().courseId == existing().courseId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'chapterName',
+          'type',
+          'fileUrl',
+          'fileName',
+          'externalUrl',
+          'scheduledAt',
+          'sortOrder',
+          'updatedAt'
+        ])
+        && isTeacher();
+
+      allow delete: if isVerified() && isValidId(lessonId) && isTeacher();
+    }
+
+    // -------------------------------------------------------------------------
+    // /quizzes/{quizId} — Teachers manage, signed-in academy members read
+    // -------------------------------------------------------------------------
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerified()
+        && isValidId(quizId)
+        && isValidQuiz(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTeacher()
+        && exists(/databases/$(database)/documents/lessons/$(incoming().lessonId))
+        && get(/databases/$(database)/documents/lessons/$(incoming().lessonId)).data.courseId == incoming().courseId;
+
+      allow update: if isVerified()
+        && isValidId(quizId)
+        && isValidQuiz(incoming())
+        && incoming().lessonId == existing().lessonId
+        && incoming().courseId == existing().courseId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'questionText',
+          'optionA',
+          'optionB',
+          'optionC',
+          'optionD',
+          'correctAnswer',
+          'updatedAt'
+        ])
+        && isTeacher();
+
+      allow delete: if isVerified() && isValidId(quizId) && isTeacher();
+    }
+
+    // -------------------------------------------------------------------------
+    // /quiz_attempts/{attemptId} — Immutable, student creates own verified score
+    // -------------------------------------------------------------------------
+    match /quiz_attempts/{attemptId} {
+      allow get: if isSignedIn()
+        && isValidId(attemptId)
+        && (existing().studentId == request.auth.uid || isTeacher());
+
+      allow list: if isSignedIn()
+        && (existing().studentId == request.auth.uid || isTeacher());
+
+      allow create: if isVerified()
+        && isValidId(attemptId)
+        && isValidQuizAttempt(incoming())
+        && incoming().studentId == request.auth.uid
+        && incoming().submittedAt == request.time
+        && exists(/databases/$(database)/documents/quizzes/$(incoming().quizId))
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.lessonId == incoming().lessonId
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.courseId == incoming().courseId
+        && incoming().isCorrect == (get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.correctAnswer == incoming().selectedAnswer);
+
+      allow update: if false;
+
+      allow delete: if isAdmin() && isValidId(attemptId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /pdf_files/{fileId} — Immutable PDF uploads managed by verified Teachers
+    // -------------------------------------------------------------------------
+    match /pdf_files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId);
+      allow list: if isSignedIn();
+
+      allow create: if isVerified()
+        && isValidId(fileId)
+        && isValidPdfFile(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTeacher()
+        && exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+
+      allow update: if false;
+
+      allow delete: if isVerified() && isValidId(fileId) && isTeacher();
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() && isValidId(fileId) && isValidId(chunkId);
+        allow list: if isSignedIn() && isValidId(fileId);
+
+        allow create: if isVerified()
+          && isValidId(fileId)
+          && isValidId(chunkId)
+          && isValidPdfChunk(incoming())
+          && isTeacher()
+          && exists(/databases/$(database)/documents/pdf_files/$(fileId))
+          && get(/databases/$(database)/documents/pdf_files/$(fileId)).data.createdBy == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isVerified() && isValidId(fileId) && isValidId(chunkId) && isTeacher();
+      }
+    }
+  }
+}

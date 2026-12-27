@@ -1,0 +1,6 @@
+{
+  "name": "Crestline Academy",
+  "description": "Mobile-first education app for a small teaching team to run live classes, share PDF study notes, and manage courses and quizzes for students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered academy account profile with role and admin privilege flag.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "User email address (PII, restricted to owner and admin)."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the teacher or student."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Teacher", "Student"],
+          "description": "Active academy role controlling access permissions."
+        },
+        "is_admin": {
+          "type": "boolean",
+          "description": "Whether the user can manage academy user accounts and roles."
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["Teacher", "Student"],
+          "description": "Role requested during account signup."
+        },
+        "profilePhoto": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.*)$",
+          "description": "Optional profile photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "role",
+        "is_admin",
+        "requestedRole",
+        "profilePhoto",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "An academy course created by a teacher containing chapters and lessons.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Course title."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Academic subject area."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Brief overview of what students will learn."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https?://.*|/src/assets/images/[a-zA-Z0-9_\\-]+\\.jpg)$",
+          "description": "Course cover image URL or bundled academy asset path."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the teacher who created the course."
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the creating teacher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when course was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when course was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "description",
+        "thumbnailUrl",
+        "createdBy",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "A chapter lesson belonging to a course: PDF Note, Recorded Video, or Live Class.",
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked parent course document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Lesson title."
+        },
+        "chapterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Chapter or unit grouping name."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["PDF Note", "Recorded Video", "Live Class"],
+          "description": "Lesson delivery format."
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https?://.*|pdf-file://[a-zA-Z0-9_\\-]+)$",
+          "description": "Uploaded PDF reference (pdf-file://) or external worksheet download URL."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Uploaded PDF filename."
+        },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^(|https?://.*)$",
+          "description": "YouTube Unlisted, Google Meet, or Zoom URL."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601 date-time string for scheduled Live Classes, or empty string."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display sort order within the course (0 to 10000)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the teacher who created the lesson."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when lesson was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when lesson was last updated."
+        }
+      },
+      "required": [
+        "courseId",
+        "title",
+        "chapterName",
+        "type",
+        "fileUrl",
+        "fileName",
+        "externalUrl",
+        "scheduledAt",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "A multiple-choice question linked to a specific lesson.",
+      "type": "object",
+      "properties": {
+        "lessonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked parent lesson document ID."
+        },
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked parent course document ID."
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Multiple-choice question prompt."
+        },
+        "optionA": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Choice A text."
+        },
+        "optionB": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Choice B text."
+        },
+        "optionC": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Choice C text."
+        },
+        "optionD": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Choice D text."
+        },
+        "correctAnswer": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Correct answer option key."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the teacher who authored the question."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when quiz question was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when quiz question was last updated."
+        }
+      },
+      "required": [
+        "lessonId",
+        "courseId",
+        "questionText",
+        "optionA",
+        "optionB",
+        "optionC",
+        "optionD",
+        "correctAnswer",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable record of a student's submitted answer to a quiz question.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the student who submitted the attempt."
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked quiz question document ID."
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked lesson document ID."
+        },
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked course document ID."
+        },
+        "selectedAnswer": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D"],
+          "description": "Answer option chosen by the student."
+        },
+        "isCorrect": {
+          "type": "boolean",
+          "description": "Verified against the quiz's correctAnswer in security rules."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when attempt was submitted."
+        }
+      },
+      "required": [
+        "studentId",
+        "quizId",
+        "lessonId",
+        "courseId",
+        "selectedAnswer",
+        "isCorrect",
+        "submittedAt"
+      ]
+    },
+    "PdfFile": {
+      "title": "PdfFile",
+      "description": "Metadata for a PDF worksheet uploaded directly to Firestore when Cloud Storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked course ID."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Original PDF filename."
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["application/pdf"],
+          "description": "MIME type of the uploaded document."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Total raw PDF size in bytes (1 to 5242880)."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Total number of base64 chunks stored in the chunks subcollection (1 to 15)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the teacher who uploaded the PDF."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when uploaded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when uploaded."
+        }
+      },
+      "required": [
+        "courseId",
+        "fileName",
+        "contentType",
+        "sizeBytes",
+        "chunkCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PdfChunk": {
+      "title": "PdfChunk",
+      "description": "A single base64-encoded binary slice of an uploaded PDF document.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Zero-based chunk sequence index (0 to 14)."
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 650000,
+          "description": "Base64-encoded slice of the PDF binary."
+        }
+      },
+      "required": ["index", "data"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User accounts with Teacher/Student roles and is_admin flag. PII restricted to owner and admin."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Academy courses readable by signed-in users and writable only by verified Teachers."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Course lessons (PDF Notes, Recorded Videos, Live Classes) writable only by verified Teachers."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Lesson MCQ quiz questions writable only by verified Teachers."
+    },
+    "/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable student quiz answer submissions validated against quiz correct answers."
+    },
+    "/pdf_files/{fileId}": {
+      "schema": { "$ref": "#/entities/PdfFile" },
+      "description": "Uploaded PDF metadata records readable by signed-in members and writable only by verified Teachers."
+    },
+    "/pdf_files/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PdfChunk" },
+      "description": "Binary base64 chunks belonging to an uploaded PDF file."
+    }
+  }
+}
